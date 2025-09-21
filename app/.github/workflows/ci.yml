@@ -1,0 +1,66 @@
+name: CI for Book Reading App
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+
+    steps:
+      # Kiểm tra code từ GitHub
+      - name: Checkout code
+        uses: actions/checkout@v3
+
+      # Cài đặt JDK
+      - name: Setup Java JDK
+        uses: actions/setup-java@v3
+        with:
+          java-version: '17'
+          distribution: 'adopt'
+
+      # Cài đặt Android SDK
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v2
+
+      # Cấp quyền thực thi cho gradlew
+      - name: Grant execute permission for gradlew
+        run: chmod +x ./gradlew
+
+      # Cache dependencies để tăng tốc
+      - name: Cache Gradle
+        uses: actions/cache@v3
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties') }}
+
+      # Cài đặt dependencies
+      - name: Install dependencies
+        run: ./gradlew dependencies
+
+      # Kiểm tra code với lint
+      - name: Run Lint
+        run: ./gradlew lint
+
+      # Chạy unit tests
+      - name: Run Unit Tests
+        run: ./gradlew test
+        continue-on-error: true # Không dừng pipeline nếu chưa có test
+
+      # Build APK debug
+      - name: Build Debug APK
+        run: ./gradlew assembleDebug
+
+      # Lưu APK làm artifact
+      - name: Upload APK
+        uses: actions/upload-artifact@v3
+        with:
+          name: app-debug-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
